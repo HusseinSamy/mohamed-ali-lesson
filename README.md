@@ -14,7 +14,7 @@ No accounts and no backend. Progress (points, streak, stars, rank) lives in `ses
 | 2. Economy | Sort statements into *iltizam* vs *monopoly*; flip cards on industry & trade | Cotton harvest, canal and barrage |
 | 3. Education & construction | Sort achievements into *education* vs *construction* | Bulaq printing press |
 | 4. Foreign expansion | Tap-to-reveal expansion map; sort wars by *Sultan's request* vs *own ambition*; order the Morea war | Desert campaign + schematic map |
-| 5. London Treaty 1840 | **32-second motion-graphics video with Arabic voice-over**; flip the treaty terms; order "refusal → submission"; evaluate what succeeded vs failed | Treaty signing + video |
+| 5. London Treaty 1840 | **49-second motion-graphics video with Arabic voice-over and captions**; flip the treaty terms; order "refusal → submission"; evaluate what succeeded vs failed | Treaty signing + video |
 
 Every station ends with a 4-question quick quiz. A 15-question cumulative final test interleaves all stations and reports a per-station breakdown with links to review weak stations.
 

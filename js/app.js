@@ -110,7 +110,7 @@ function home() {
       ${CHAPTERS.map((c, i) => `
         <li class="station ${c.id in state.stars ? 'done' : ''} ${next === c ? 'current' : ''}">
           <a href="#/c/${c.id}/0">
-            <img src="${c.img}" alt="" loading="lazy">
+            <img src="${c.img.replace(".jpg", "-t.jpg")}" alt="" loading="lazy">
             <span class="st-body">
               <span class="st-num">المحطة ${ar(i + 1)}</span>
               <span class="st-title">${c.title}</span>

@@ -29,15 +29,19 @@ const C = {
   sea: "#9FCFC9",
 };
 
-// Scene starts in seconds, aligned to the voice-over sentences (from a Whisper word-timestamp pass).
+// Narration = vo.mp3 (sentences 1–4, 31.95s) + vo-b.mp3 from 4.2s (sentences 5–7; its first 4.2s repeats sentence 4).
+// Scene starts in seconds, aligned to sentence boundaries found with Whisper segment timestamps + silence detection.
+const VO_A_END = 31.95;
+const VO_B_TRIM = 4.2;
+const VO_B_AT = VO_A_END + 0.35;
 export const T = {
   advance: 0,
-  treaty: 5.75,
-  terms: 13.35,
-  refuse: 20.35,
-  submit: 27.3,
-  results: 29.4,
-  end: 32.2,
+  treaty: 7.75,
+  terms: 16.0,
+  refuse: 24.5,
+  submit: VO_B_AT,
+  results: 36.2,
+  end: 47.1,
   outro: 1.8, // extra seconds after the narration
 };
 export const FPS = 30;
@@ -173,7 +177,7 @@ const Treaty: React.FC = () => (
       <Words text="معاهدة لندن" delay={sec(2.4)} style={{ fontSize: 150, color: "#fff" }} />
     </AbsoluteFill>
     <div style={{ position: "absolute", top: 110, left: 90 }}>
-      <Stamp delay={sec(4.6)} size={230}>١٨٤٠م</Stamp>
+      <Stamp delay={sec(5.7)} size={230}>١٨٤٠م</Stamp>
     </div>
   </AbsoluteFill>
 );
@@ -207,14 +211,14 @@ const Term: React.FC<{ n: string; title: string; text: string; delay: number }> 
 };
 const Terms: React.FC = () => {
   const f = useCurrentFrame();
-  const days = Math.max(0, 10 - Math.floor(interpolate(f, [sec(5), sec(6.8)], [0, 10], clamp)));
+  const days = Math.max(0, 10 - Math.floor(interpolate(f, [sec(6.6), sec(8.2)], [0, 10], clamp)));
   const arDigits = (n: number) => n.toLocaleString("ar-EG");
   return (
     <AbsoluteFill style={{ background: C.ink, padding: "100px 90px", gap: 30 }}>
       <Words text="شروط المعاهدة" style={{ fontSize: 96, color: C.brass }} />
       <Term n="١" title="حكم مصر وراثيًا" text="في أسرة محمد علي، وتبقى مصر ولاية عثمانية" delay={sec(0.4)} />
-      <Term n="٢" title="ولاية عكا" text="مدى حياته" delay={sec(3)} />
-      <Term n={arDigits(days)} title="مهلة عشرة أيام" text="للموافقة، وإلا تُسحب منه عكا" delay={sec(4.6)} />
+      <Term n="٢" title="ولاية عكا" text="مدى حياته" delay={sec(4.3)} />
+      <Term n={arDigits(days)} title="مهلة عشرة أيام" text="للموافقة، وإلا تُسحب منه عكا" delay={sec(6.2)} />
     </AbsoluteFill>
   );
 };
@@ -231,14 +235,14 @@ const Beat: React.FC<{ text: string; delay: number; color: string }> = ({ text, 
 };
 const Refuse: React.FC = () => {
   const f = useCurrentFrame();
-  const shake = f > sec(4.4) ? Math.sin(f * 2.3) * interpolate(f, [sec(4.4), sec(6.2)], [14, 0], clamp) : 0;
+  const shake = f > sec(4.5) ? Math.sin(f * 2.3) * interpolate(f, [sec(4.5), sec(6.5)], [14, 0], clamp) : 0;
   return (
     <AbsoluteFill style={{ translate: `${shake}px 0` }}>
       <KenBurns src="img/ch5.jpg" x="15%" from={1.25} to={1.45} dim={0.7} />
       <AbsoluteFill style={{ justifyContent: "center", padding: "0 90px", gap: 40 }}>
         <Beat text="محمد علي يرفض" delay={4} color={C.seal} />
-        <Beat text="فرنسا تتخلى عنه" delay={sec(3.6)} color={C.brass} />
-        <Beat text="الأسطولان يضربان موانئ الشام" delay={sec(4.6)} color={C.seal} />
+        <Beat text="فرنسا تتخلى عنه" delay={sec(3)} color={C.brass} />
+        <Beat text="الأسطولان يضربان موانئ الشام" delay={sec(4.4)} color={C.seal} />
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -249,7 +253,7 @@ const Submit: React.FC = () => (
   <AbsoluteFill style={{ background: C.paper, justifyContent: "center", alignItems: "center", gap: 50 }}>
     <Words text="فرمان العزل" style={{ fontSize: 110, color: C.ink }} />
     <Stamp delay={sec(0.6)} size={300}>ختم</Stamp>
-    <Words text="فاضطر إلى الخضوع" delay={sec(1)} style={{ fontSize: 72, color: C.seal }} />
+    <Words text="فاضطر إلى الخضوع" delay={sec(2.4)} style={{ fontSize: 72, color: C.seal }} />
   </AbsoluteFill>
 );
 
@@ -265,17 +269,17 @@ const Loss: React.FC<{ text: string; delay: number }> = ({ text, delay }) => {
 };
 const Results: React.FC = () => {
   const f = useCurrentFrame();
-  const glow = interpolate(f, [sec(1.6), sec(2.4)], [0, 1], clamp);
+  const glow = interpolate(f, [sec(5.9), sec(6.7)], [0, 1], clamp);
   return (
     <AbsoluteFill>
       <KenBurns src="img/hero.jpg" x="30%" dim={0.75 - glow * 0.35} />
       <AbsoluteFill style={{ padding: "110px 90px", gap: 22 }}>
         <Loss text="فشل مشروع الاستقلال" delay={0} />
-        <Loss text="قلّ عدد الجيش" delay={sec(0.5)} />
-        <Loss text="أُغلقت مدارس ومصانع" delay={sec(1)} />
+        <Loss text="قلّ عدد الجيش" delay={sec(2)} />
+        <Loss text="أُغلقت مدارس ومصانع" delay={sec(3.6)} />
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "flex-end", padding: "0 90px 120px" }}>
-        <Words text="لكن أسس الدولة المصرية الحديثة بقيت راسخة" delay={sec(1.6)} step={3} style={{ fontSize: 88, color: "#fff" }} />
+        <Words text="لكن أسس الدولة المصرية الحديثة بقيت راسخة" delay={sec(5.9)} step={4} style={{ fontSize: 88, color: "#fff" }} />
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -306,6 +310,7 @@ export const London: React.FC = () => {
         </Sequence>
       ))}
       <Audio src={staticFile("vo.mp3")} />
+      <Audio src={staticFile("vo-b.mp3")} from={sec(VO_B_AT)} trimBefore={sec(VO_B_TRIM)} />
     </AbsoluteFill>
   );
 };
