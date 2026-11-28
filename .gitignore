@@ -1,0 +1,5 @@
+.DS_Store
+.claude/
+raw/
+video/node_modules/
+video/out/
