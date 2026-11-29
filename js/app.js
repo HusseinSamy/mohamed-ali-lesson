@@ -1,4 +1,6 @@
-import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js?v=2';
+import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js?v=3';
+import { icon } from './icons.js?v=3';
+import { metalize, unmetalize, muted, setMuted } from './fx.js?v=3';
 
 // ---------- state (sessionStorage only: no accounts, gone when the tab closes) ----------
 const KEY = 'ma-lesson-v2';
@@ -18,6 +20,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const main = $('#main');
 const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const rankIndex = (p = state.points) => RANKS.reduce((r, k, i) => (p / MAX >= k.at ? i : r), 0);
+const need = (k) => Math.ceil(k.at * MAX); // points needed for a rank
+// Silver ring for the first ranks, gold from باشا up.
+const medal = (i, metal) => `<span class="medal"${metal ? ` data-metal="${i >= 3 ? 'gold' : 'silver'}"` : ''}>${icon(RANKS[i].icon)}</span>`;
 
 // Points are granted the first time an item is answered correctly, so retries help but can't be farmed.
 function award(id, pts, correct, streaky) {
@@ -47,11 +52,12 @@ function toast(msg) {
 function rankUp(i) {
   const d = document.createElement('dialog');
   d.className = 'rankup';
-  d.innerHTML = `<div class="seal" aria-hidden="true">${RANKS[i].name.slice(0, 1)}</div>
+  d.innerHTML = `${medal(i, true)}
     <p class="kicker">فرمان ترقية</p><h2>صرت ${RANKS[i].name}!</h2><p>${RANKS[i].note}</p>
     <button class="btn" autofocus>متابعة</button>`;
   document.body.append(d);
   d.showModal();
+  metalize(d);
   d.querySelector('button').onclick = () => d.close();
   d.addEventListener('close', () => d.remove());
 }
@@ -64,17 +70,39 @@ function renderHud() {
   const pct = next ? Math.min(100, ((state.points - from) / (next.at * MAX - from)) * 100) : 100;
   $('#hud').innerHTML = `
     <a class="hud-home" href="#/" aria-label="العودة إلى الخريطة">م</a>
-    <div class="hud-rank">
-      <span class="hud-name">${RANKS[i].name}</span>
+    <a class="hud-rank" href="#/ranks" aria-label="سلّم الرتب">
+      <span class="hud-name">${icon(RANKS[i].icon)}${RANKS[i].name}</span>
       <span class="bar" role="progressbar" aria-label="التقدم نحو الرتبة التالية" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
-      <span class="hud-next">${next ? `التالي: ${next.name}` : 'أعلى رتبة'}</span>
-    </div>
+      <span class="hud-next">${next ? `التالي: ${next.name} · باقي ${ar(need(next) - state.points)} نقطة` : 'أعلى رتبة'}</span>
+    </a>
     <div class="hud-pts"><b>${ar(state.points)}</b><small>نقطة</small></div>
-    <div class="hud-streak ${state.streak >= 3 ? 'hot' : ''}" title="إجابات صحيحة متتالية"><b>×${ar(state.streak)}</b><small>سلسلة</small></div>`;
+    <div class="hud-streak ${state.streak >= 3 ? 'hot' : ''}" title="إجابات صحيحة متتالية"><b>×${ar(state.streak)}</b><small>سلسلة</small></div>
+    <button class="hud-mute" aria-label="${muted() ? 'تشغيل الأصوات' : 'كتم الأصوات'}" aria-pressed="${muted()}">${icon(muted() ? 'volume-x' : 'volume-2')}</button>`;
+  $('.hud-mute').onclick = () => { setMuted(!muted()); renderHud(); };
+}
+
+// ---------- rank ladder: every rank, where you are, and what is next ----------
+function ladder() {
+  const i = rankIndex();
+  const next = RANKS[i + 1];
+  return `<ol class="ladder">${RANKS.map((k, j) => `
+      <li class="rank ${j < i ? 'got' : j === i ? 'now' : 'locked'}">
+        ${medal(j, j === i)}
+        <span><span class="rank-name">${k.name}</span><small>${j === i ? 'رتبتك الآن · ' : ''}${k.note}</small></span>
+        <span class="pts">${j <= i ? '✓' : `${ar(need(k))} نقطة`}</span>
+      </li>`).reverse().join('')}</ol>
+    <p class="next-rank">${next ? `معك <b>${ar(state.points)}</b> نقطة. تحتاج <b>${ar(need(next) - state.points)}</b> نقطة أخرى لتصير <b>${next.name}</b>.` : 'وصلت إلى أعلى رتبة. أحسنت!'}</p>`;
+}
+
+function ranks() {
+  main.innerHTML = `<section class="wrap about"><a href="#/" class="backlink">الخريطة</a><h1>سُلّم الرتب</h1>
+    <p class="lead">كل إجابة صحيحة ونشاط تُنجزه يمنحك نقاطًا ترفعك درجة في السُّلّم.</p>${ladder()}</section>`;
+  metalize(main);
 }
 
 // ---------- router ----------
 function route() {
+  unmetalize();
   const [, view, id, step] = location.hash.split('/');
   if (view === 'c') {
     const c = CHAPTERS.find((x) => x.id === id) ?? CHAPTERS[0];
@@ -84,6 +112,7 @@ function route() {
   }
   if (view === 'final') return quizView({ id: 'final', title: 'الاختبار الشامل', questions: FINAL, final: true });
   if (view === 'about') return about();
+  if (view === 'ranks') return ranks();
   home();
 }
 addEventListener('hashchange', () => { route(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
@@ -95,29 +124,32 @@ function home() {
   const next = CHAPTERS.find((c) => !(c.id in state.stars)) ?? null;
   const allDone = !next;
   main.innerHTML = `
-  <section class="hero">
-    <img src="assets/img/hero.jpg" alt="القلعة ومسجد بقبة ذهبية ومئذنتين عند الغروب، ومراكب شراعية على النيل" fetchpriority="high">
-    <div class="hero-text wrap">
-      <p class="meta">${LESSON.meta}</p>
-      <h1>${LESSON.title}</h1>
-      <p class="era">${LESSON.era}</p>
-      <p class="pitch">ابدأ تلميذًا، وأجب واكتشف وحلّ الألغاز… واصعد سُلّم الرتب حتى تصير <b>باني مصر الحديثة</b>.</p>
-      <a class="btn big" href="${allDone ? '#/final' : `#/c/${next.id}`}">${state.points ? (allDone ? 'إلى الاختبار الشامل' : 'تابع الرحلة') : 'ابدأ الرحلة'}</a>
-    </div>
+  <section class="hero wrap">
+    <p class="meta">${LESSON.meta}</p>
+    <h1>${LESSON.title}</h1>
+    <p class="era">${LESSON.era}</p>
+    <p class="pitch">حكاية تفاعلية في خمسة فصول. اقرأ، وجرّب، وأجب… واصعد سُلّم الرتب من <b>تلميذ</b> حتى <b>باني مصر الحديثة</b>.</p>
+    <a class="btn big" href="${allDone ? '#/final' : `#/c/${next.id}`}">${state.points ? (allDone ? 'إلى الاختبار الشامل' : 'تابع الحكاية') : 'ابدأ الحكاية'}</a>
+    <figure><img src="assets/img/hero.jpg" alt="القلعة ومسجد بقبة ذهبية ومئذنتين عند الغروب، ومراكب شراعية على النيل" fetchpriority="high"></figure>
   </section>
   <section class="wrap intro">
     <h2>عمّ تحكي هذه الحكاية؟</h2>
     ${LESSON.intro.map((p) => `<p>${p}</p>`).join('')}
+    <div class="parts">${LESSON.parts.map(([t, d]) => `<div><b>${t}</b>${d}</div>`).join('')}</div>
   </section>
   <section class="wrap">
-    <h2>محطات الرحلة على النيل</h2>
+    <h2>كيف تلعب؟</h2>
+    <ol class="how">${LESSON.how.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>
+  </section>
+  <section class="wrap">
+    <h2>فصول الحكاية</h2>
     <ol class="nile">
       ${CHAPTERS.map((c, i) => `
         <li class="station ${c.id in state.stars ? 'done' : ''} ${next === c ? 'current' : ''}">
           <a href="#/c/${c.id}">
             <img src="${c.img.replace(".jpg", "-t.jpg")}" alt="" loading="lazy">
             <span class="st-body">
-              <span class="st-num">المحطة ${ar(i + 1)}</span>
+              <span class="st-num">الفصل ${ar(i + 1)} · ${LESSON.parts[c.part][0].split(':')[1].trim()}</span>
               <span class="st-title">${c.title}</span>
               <span class="st-sub">${c.hook}</span>
               ${c.id in state.stars ? starsOf(state.stars[c.id]) : ''}
@@ -135,8 +167,13 @@ function home() {
         </a>
       </li>
     </ol>
+  </section>
+  <section class="wrap">
+    <h2>سُلّم الرتب</h2>
+    ${ladder()}
     <p class="aside"><a href="#/about">لماذا صُمّم الدرس بهذه الطريقة؟ (الأساس البحثي)</a></p>
   </section>`;
+  metalize(main);
 }
 
 // ---------- chapter: one interactive article ----------
@@ -333,7 +370,8 @@ function quizView({ id, title, questions, chapter: c, final, mount = main }) {
 // ---------- research rationale ----------
 function about() {
   const rows = [
-    ['تقسيم الدرس إلى محطات قصيرة، وفكرة واحدة في كل شاشة', 'مبدأ التجزئة (Segmenting) لماير: المتعلم يتحكم في سرعته، فيقل الحمل المعرفي.', 'https://www.unh.edu/teaching-learning-resource-hub/sites/default/files/media/2023-06/itow-research-based-principles-for-designing-multimedia-instruction-mayer.pdf', 'Mayer, Research-Based Principles for Multimedia Instruction'],
+    ['الدرس حكاية تُروى، لا قائمة نقاط', 'النصوص القصصية تُفهم وتُتذكّر أفضل من النصوص التقريرية (تحليل بعدي لأكثر من ٣٣ ألف مشارك).', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8219577/', 'Mar, Li, Nguyen & Ta 2021, meta-analysis'],
+    ['تقسيم الحكاية إلى فصول قصيرة، وفكرة واحدة في كل شاشة', 'مبدأ التجزئة (Segmenting) لماير: المتعلم يتحكم في سرعته، فيقل الحمل المعرفي.', 'https://www.unh.edu/teaching-learning-resource-hub/sites/default/files/media/2023-06/itow-research-based-principles-for-designing-multimedia-instruction-mayer.pdf', 'Mayer, Research-Based Principles for Multimedia Instruction'],
     ['اختبار سريع بعد كل محطة، واختبار شامل في النهاية', 'أثر الاسترجاع (Testing Effect): التذكر النشط يثبّت المعلومة أكثر من إعادة القراءة.', 'https://www.cmu.edu/teaching/resources/instructionalstrategies/activelearningstrategies/retrievalpractice/', 'Roediger & Karpicke 2006 · Carnegie Mellon'],
     ['شرح فوري بعد كل إجابة', 'التغذية الراجعة هي الآلية الأساسية التي يعمل بها التلعيب.', 'https://link.springer.com/article/10.1007/s10648-019-09498-w', 'Sailer & Homner 2020, meta-analysis'],
     ['ترتيب وتصنيف وخريطة وبطاقات قبل الاختبار', 'إطار ICAP: الأنشطة الفاعلة والبنّاءة تتفوق على التلقي السلبي.', 'https://csi.asu.edu/wp-content/uploads/2018/01/ChiWylie2014ICAP.pdf', 'Chi & Wylie 2014'],
