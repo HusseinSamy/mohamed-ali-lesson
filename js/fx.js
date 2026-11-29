@@ -11,7 +11,7 @@ import('https://esm.sh/button-sounds@1.0.0')
 export const muted = () => sessionStorage.getItem('ma-muted') === '1';
 export const setMuted = (v) => sessionStorage.setItem('ma-muted', v ? '1' : '0');
 
-const CLICKABLE = 'button, .btn, .station a, .backlink, .hud-home, .hud-rank';
+const CLICKABLE = 'button, .btn, .station a, .backlink, .hud-rank';
 addEventListener('pointerdown', (e) => {
   if (!sfx || muted() || !e.target.closest(CLICKABLE) || e.target.closest(':disabled')) return;
   sfx.press(SOUND, { volume: 0.4 });
@@ -54,4 +54,20 @@ export async function metalize(scope = document) {
 // Call before replacing page content so WebGL instances are released.
 export function unmetalize() {
   while (roots.length) roots.pop().unmount();
+}
+
+// ---------- promotion fanfare (synthesised, so no audio file to ship) ----------
+export function fanfare() {
+  if (muted()) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { // C5 E5 G5 C6
+    const t = ctx.currentTime + i * 0.13, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 3 ? 0.7 : 0.18));
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.75);
+  });
+  setTimeout(() => ctx.close(), 1500);
 }

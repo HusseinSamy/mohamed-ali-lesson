@@ -1,6 +1,6 @@
-import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js?v=3';
-import { icon } from './icons.js?v=3';
-import { metalize, unmetalize, muted, setMuted } from './fx.js?v=3';
+import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js?v=5';
+import { icon } from './icons.js?v=5';
+import { metalize, unmetalize, muted, setMuted, fanfare } from './fx.js?v=5';
 
 // ---------- state (sessionStorage only: no accounts, gone when the tab closes) ----------
 const KEY = 'ma-lesson-v2';
@@ -57,6 +57,7 @@ function rankUp(i) {
     <button class="btn" autofocus>متابعة</button>`;
   document.body.append(d);
   d.showModal();
+  fanfare();
   metalize(d);
   d.querySelector('button').onclick = () => d.close();
   d.addEventListener('close', () => d.remove());
@@ -69,14 +70,13 @@ function renderHud() {
   const from = RANKS[i].at * MAX;
   const pct = next ? Math.min(100, ((state.points - from) / (next.at * MAX - from)) * 100) : 100;
   $('#hud').innerHTML = `
-    <a class="hud-home" href="#/" aria-label="العودة إلى الخريطة">م</a>
     <a class="hud-rank" href="#/ranks" aria-label="سلّم الرتب">
       <span class="hud-name">${icon(RANKS[i].icon)}${RANKS[i].name}</span>
       <span class="bar" role="progressbar" aria-label="التقدم نحو الرتبة التالية" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>
       <span class="hud-next">${next ? `التالي: ${next.name} · باقي ${ar(need(next) - state.points)} نقطة` : 'أعلى رتبة'}</span>
     </a>
-    <div class="hud-pts"><b>${ar(state.points)}</b><small>نقطة</small></div>
-    <div class="hud-streak ${state.streak >= 3 ? 'hot' : ''}" title="إجابات صحيحة متتالية"><b>×${ar(state.streak)}</b><small>سلسلة</small></div>
+    <div class="hud-pts"><b>${icon('star')}${ar(state.points)}</b><small>نقطة</small></div>
+    <div class="hud-streak ${state.streak >= 3 ? 'hot' : ''}" title="إجابات صحيحة متتالية"><b>${icon('flame')}×${ar(state.streak)}</b><small>سلسلة</small></div>
     <button class="hud-mute" aria-label="${muted() ? 'تشغيل الأصوات' : 'كتم الأصوات'}" aria-pressed="${muted()}">${icon(muted() ? 'volume-x' : 'volume-2')}</button>`;
   $('.hud-mute').onclick = () => { setMuted(!muted()); renderHud(); };
 }
@@ -266,7 +266,8 @@ function sort(box, st, id, done) {
     setTimeout(() => {
       bins.forEach((x) => (x.disabled = false));
       if (++k < items.length) return show();
-      item.textContent = `أنهيت التصنيف: ${ar(right)} من ${ar(items.length)} صحيحة.`;
+      item.classList.add('done');
+      item.textContent = `✓ أنهيت التصنيف: ${ar(right)} من ${ar(items.length)} صحيحة.`;
       $('.tally', box).textContent = '';
       $('.bins', box).hidden = true;
       done();
