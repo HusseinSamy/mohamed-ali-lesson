@@ -1,7 +1,7 @@
-import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js';
+import { LESSON, RANKS, CHAPTERS, FINAL } from './lesson.js?v=2';
 
 // ---------- state (sessionStorage only: no accounts, gone when the tab closes) ----------
-const KEY = 'ma-lesson-v1';
+const KEY = 'ma-lesson-v2';
 const fresh = () => ({ points: 0, streak: 0, scored: {}, stars: {}, final: null });
 const state = (() => {
   try { return { ...fresh(), ...JSON.parse(sessionStorage.getItem(KEY)) }; } catch { return fresh(); }
@@ -9,8 +9,8 @@ const state = (() => {
 const save = () => { sessionStorage.setItem(KEY, JSON.stringify(state)); renderHud(); };
 
 // Max points (streak bonuses excluded, so ranks stay reachable without perfect streaks).
-const MAX = CHAPTERS.reduce((s, c) => s + c.steps.reduce((t, st) =>
-  t + (st.type === 'quiz' ? st.questions.length * 10 : st.type === 'order' ? 10 : st.type === 'sort' ? st.items.length * 5 : 0), 0), 0)
+const MAX = CHAPTERS.reduce((s, c) => s + c.quiz.length * 10 + c.story.reduce((t, b) =>
+  t + (b.type === 'order' ? 10 : b.type === 'sort' ? b.items.length * 5 : 0), 0), 0)
   + FINAL.length * 10;
 
 const ar = (n) => Number(n).toLocaleString('ar-EG');
@@ -76,7 +76,12 @@ function renderHud() {
 // ---------- router ----------
 function route() {
   const [, view, id, step] = location.hash.split('/');
-  if (view === 'c') return chapter(CHAPTERS.find((c) => c.id === id) ?? CHAPTERS[0], Number(step) || 0);
+  if (view === 'c') {
+    const c = CHAPTERS.find((x) => x.id === id) ?? CHAPTERS[0];
+    if (step !== 'quiz') return chapter(c);
+    main.innerHTML = `<div class="ch-head wrap"><a href="#/c/${c.id}" class="backlink">الحكاية</a><span class="ch-name">${c.title}</span></div><div id="quiz"></div>`;
+    return quizView({ id: c.id, title: `اختبار سريع: ${c.title}`, questions: c.quiz, chapter: c, mount: $('#quiz') });
+  }
   if (view === 'final') return quizView({ id: 'final', title: 'الاختبار الشامل', questions: FINAL, final: true });
   if (view === 'about') return about();
   home();
@@ -97,24 +102,24 @@ function home() {
       <h1>${LESSON.title}</h1>
       <p class="era">${LESSON.era}</p>
       <p class="pitch">ابدأ تلميذًا، وأجب واكتشف وحلّ الألغاز… واصعد سُلّم الرتب حتى تصير <b>باني مصر الحديثة</b>.</p>
-      <a class="btn big" href="${allDone ? '#/final' : `#/c/${next.id}/0`}">${state.points ? (allDone ? 'إلى الاختبار الشامل' : 'تابع الرحلة') : 'ابدأ الرحلة'}</a>
+      <a class="btn big" href="${allDone ? '#/final' : `#/c/${next.id}`}">${state.points ? (allDone ? 'إلى الاختبار الشامل' : 'تابع الرحلة') : 'ابدأ الرحلة'}</a>
     </div>
   </section>
-  <section class="wrap goals">
-    <h2>في نهاية الرحلة ستستطيع أن…</h2>
-    <ul>${LESSON.goals.map((g) => `<li>${g}</li>`).join('')}</ul>
+  <section class="wrap intro">
+    <h2>عمّ تحكي هذه الحكاية؟</h2>
+    ${LESSON.intro.map((p) => `<p>${p}</p>`).join('')}
   </section>
   <section class="wrap">
     <h2>محطات الرحلة على النيل</h2>
     <ol class="nile">
       ${CHAPTERS.map((c, i) => `
         <li class="station ${c.id in state.stars ? 'done' : ''} ${next === c ? 'current' : ''}">
-          <a href="#/c/${c.id}/0">
+          <a href="#/c/${c.id}">
             <img src="${c.img.replace(".jpg", "-t.jpg")}" alt="" loading="lazy">
             <span class="st-body">
               <span class="st-num">المحطة ${ar(i + 1)}</span>
               <span class="st-title">${c.title}</span>
-              <span class="st-sub">${c.sub}</span>
+              <span class="st-sub">${c.hook}</span>
               ${c.id in state.stars ? starsOf(state.stars[c.id]) : ''}
             </span>
           </a>
@@ -134,31 +139,26 @@ function home() {
   </section>`;
 }
 
-// ---------- chapter ----------
-function chapter(c, idx) {
-  const total = c.steps.length + 1; // +1 for the illustrated cover
-  const dots = Array.from({ length: total }, (_, i) => `<i class="${i < idx ? 'past' : i === idx ? 'now' : ''}"></i>`).join('');
-  const head = `<div class="ch-head wrap"><a href="#/" class="backlink">الخريطة</a><span class="ch-name">${c.title}</span></div>
-    <div class="steps wrap" aria-label="الشاشة ${ar(idx + 1)} من ${ar(total)}">${dots}</div>`;
-  if (idx === 0) {
-    main.innerHTML = `${head}<section class="cover wrap">
-      <figure><img src="${c.img}" alt="${c.alt}"></figure>
-      <h1>${c.title}</h1><p class="lead">${c.sub}</p>
-      <a class="btn big" href="#/c/${c.id}/1">ابدأ المحطة</a></section>`;
-    return;
-  }
-  const st = c.steps[idx - 1];
-  const nextHref = idx < c.steps.length ? `#/c/${c.id}/${idx + 1}` : '#/';
-  if (st.type === 'quiz') {
-    main.innerHTML = head + '<div id="quiz"></div>';
-    return quizView({ id: c.id, title: `اختبار سريع: ${c.title}`, questions: st.questions, chapter: c, mount: $('#quiz') });
-  }
-  main.innerHTML = `${head}<section class="step wrap" id="step"></section>
-    <nav class="next wrap"><a class="btn" id="next" href="${nextHref}" aria-disabled="true">التالي</a></nav>`;
-  const box = $('#step');
-  $('#next').onclick = (e) => e.currentTarget.hasAttribute('aria-disabled') && e.preventDefault();
-  const unlock = () => $('#next').removeAttribute('aria-disabled');
-  ({ read, flip, order, sort, map, video })[st.type](box, st, `${c.id}:${idx}`, unlock);
+// ---------- chapter: one interactive article ----------
+function chapter(c) {
+  const n = CHAPTERS.indexOf(c);
+  main.innerHTML = `<div class="ch-head wrap"><a href="#/" class="backlink">الخريطة</a><span class="ch-name">الفصل ${ar(n + 1)}</span></div>
+    <article class="story wrap">
+      <figure class="cover"><img src="${c.img}" alt="${c.alt}"></figure>
+      <h1>${c.title}</h1><p class="lead">${c.hook}</p>
+      ${c.story.map((b, i) => typeof b === 'string' ? `<p>${b}</p>`
+        : b.type === 'h' ? `<h2>${b.text}</h2>`
+        : b.type === 'quote' ? `<blockquote><p>«${b.text}»</p><cite>${b.by}</cite></blockquote>`
+        : b.type === 'next' ? `<p class="teaser">${b.text}</p>`
+        : `<section class="step card" data-i="${i}"><p class="kicker">توقّف وجرّب</p></section>`).join('')}
+    </article>
+    <nav class="next wrap"><a class="btn big" href="#/c/${c.id}/quiz">إلى الاختبار السريع</a></nav>`;
+  main.querySelectorAll('.step').forEach((box) => {
+    const i = Number(box.dataset.i), st = c.story[i];
+    const inner = document.createElement('div');
+    box.append(inner);
+    ({ flip, order, sort, map, video })[st.type](inner, st, `${c.id}:${i}`, () => box.classList.add('done'));
+  });
 }
 
 const read = (box, st, _id, done) => {
@@ -260,8 +260,7 @@ function map(box, st, _id, done) {
 }
 
 function video(box, st, _id, done) {
-  box.innerHTML = `<h2>${st.title}</h2><p class="prompt">${st.prompt}</p>
-    <video controls playsinline preload="metadata" poster="${st.poster}">
+  box.innerHTML = `<h2>${st.title}</h2><video controls playsinline preload="metadata" poster="${st.poster}">
       <source src="${st.src}" type="video/mp4">
       <track kind="captions" srclang="ar" label="العربية" src="${st.captions}" default>
     </video>`;
@@ -311,7 +310,7 @@ function quizView({ id, title, questions, chapter: c, final, mount = main }) {
           const [r, t] = byCh[ch.id] ?? [0, 0];
           return `<li><span>${ch.title}</span><span class="bar"><i style="width:${t ? (r / t) * 100 : 0}%"></i></span><span>${ar(r)}/${ar(t)}</span></li>`;
         }).join('')}</ul>
-        ${weak.length ? `<p>راجع هذه المحطات ثم أعد المحاولة:</p><div class="row">${weak.map((ch) => `<a class="btn ghost" href="#/c/${ch.id}/1">${ch.title}</a>`).join('')}</div>` : '<p class="lead">أتقنت الدرس كله. أحسنت!</p>'}
+        ${weak.length ? `<p>راجع هذه المحطات ثم أعد المحاولة:</p><div class="row">${weak.map((ch) => `<a class="btn ghost" href="#/c/${ch.id}">${ch.title}</a>`).join('')}</div>` : '<p class="lead">أتقنت الدرس كله. أحسنت!</p>'}
         <div class="row"><button class="btn" id="again">أعد الاختبار</button><a class="btn ghost" href="#/">الخريطة</a></div></section>`;
     } else {
       const stars = ratio === 1 ? 3 : ratio >= 0.75 ? 2 : ratio >= 0.5 ? 1 : 0;
@@ -323,7 +322,7 @@ function quizView({ id, title, questions, chapter: c, final, mount = main }) {
         <div class="big-stars">${starsOf(stars)}</div>
         <h1>${ar(right)} من ${ar(qs.length)} إجابات صحيحة</h1>
         <p class="lead">${stars === 3 ? 'أداء كامل!' : 'تستطيع إعادة الاختبار لتحسين نجومك. النقاط تُحسب مرة واحدة لكل سؤال.'}</p>
-        <div class="row">${nextCh ? `<a class="btn" href="#/c/${nextCh.id}/0">المحطة التالية: ${nextCh.title}</a>` : '<a class="btn" href="#/final">إلى الاختبار الشامل</a>'}
+        <div class="row">${nextCh ? `<a class="btn" href="#/c/${nextCh.id}">المحطة التالية: ${nextCh.title}</a>` : '<a class="btn" href="#/final">إلى الاختبار الشامل</a>'}
         <button class="btn ghost" id="again">أعد الاختبار</button><a class="btn ghost" href="#/">الخريطة</a></div></section>`;
     }
     $('#again', mount).onclick = () => quizView({ id, title, questions, chapter: c, final, mount });
